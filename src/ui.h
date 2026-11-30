@@ -57,6 +57,8 @@ int drawWrapped(const String& s, int x, int y, int w, int maxY, const lgfx::IFon
 struct Item {
     String label, sub;
     uint16_t color = 0;   // 0 = theme fg
+    Item() {}
+    Item(const String& l, const String& s = "", uint16_t c = 0) : label(l), sub(s), color(c) {}
 };
 // Returns the chosen index or -1 for back. When a key listed in `extra` is
 // pressed, returns the highlighted index and sets *pressed to that key.

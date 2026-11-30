@@ -18,6 +18,10 @@ bool connected() { return WiFi.status() == WL_CONNECTED; }
 String ip() { return connected() ? WiFi.localIP().toString() : String(""); }
 String ssid() { return connected() ? WiFi.SSID() : String(""); }
 
+static bool roamingPaused = false;
+static uint32_t lastScan = 0, joinStarted = 0;
+static bool scanning = false;
+
 static void syncTime()
 {
     configTzTime(store::cfg("tz", "CST6CDT,M3.2.0,M11.1.0").c_str(), "pool.ntp.org", "time.google.com");
@@ -120,9 +124,6 @@ void wifiMenu()
     }
 }
 
-static bool roamingPaused = false;
-static uint32_t lastScan = 0, joinStarted = 0;
-static bool scanning = false;
 
 void pauseRoaming(bool p) { roamingPaused = p; }
 

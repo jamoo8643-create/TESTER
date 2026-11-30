@@ -36,8 +36,10 @@ jobs:
         run: pio run -e cardputer 2>&1 | tee build.log
         shell: bash -o pipefail {0}
       - name: Build book library
+        if: success() || failure()
         run: python tools/make_books.py sd book-cache | tee books_report.txt
       - name: Fetch API samples (for parser checks)
+        if: success() || failure()
         continue-on-error: true
         run: |
           mkdir -p samples
