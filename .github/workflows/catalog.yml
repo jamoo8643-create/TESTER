@@ -1,0 +1,27 @@
+name: App catalog
+on:
+  push:
+    branches: [pocket-reader]
+    paths: ['tools/make_catalog.py', '.github/workflows/catalog.yml']
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install unidecode
+      - run: mkdir -p out && python tools/make_catalog.py out/catalog.json | tee out/catalog_report.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish
+        run: |
+          cd out && git init -q && git checkout -q -b pocket-reader-catalog
+          git add . && git -c user.name=ci -c user.email=ci@local commit -qm "catalog $(date -u +%F)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" pocket-reader-catalog
