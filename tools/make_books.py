@@ -73,16 +73,38 @@ ROMAN_TITLE = re.compile(r"^[IVXLC]+\.\s+[A-Z][A-Z0-9 ,'\-.:;!?\"()]+$")
 BARE_NUM = re.compile(r"^([IVXLC]+|\d{1,3})\.?$")
 
 
-def fetch(gid, cache):
+def mirror_urls(gid):
+    d = str(gid)
+    sub = "/".join(d[:-1]) if len(d) > 1 else "0"
+    yield f"https://www.gutenberg.org/cache/epub/{gid}/pg{gid}.txt"
+    for host in ("https://gutenberg.pglaf.org", "https://aleph.gutenberg.org", "http://mirrors.xmission.com/gutenberg",
+                 "https://gutenberg.readingroo.ms", "http://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg"):
+        yield f"{host}/cache/epub/{gid}/pg{gid}.txt"
+        yield f"{host}/{sub}/{gid}/{gid}-0.txt"
+        yield f"{host}/{sub}/{gid}/{gid}.txt"
+
+
+def fetch(gid, cache, report=None):
     path = os.path.join(cache, f"pg{gid}.txt")
     if not os.path.exists(path) or os.path.getsize(path) < 1000:
-        url = f"https://www.gutenberg.org/cache/epub/{gid}/pg{gid}.txt"
-        req = urllib.request.Request(url, headers={"User-Agent": "pocket-reader-build/1.0"})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            data = r.read()
-        with open(path, "wb") as f:
-            f.write(data)
-        time.sleep(2)  # be polite
+        last = None
+        for url in mirror_urls(gid):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "pocket-reader-build/1.0"})
+                with urllib.request.urlopen(req, timeout=40) as r:
+                    data = r.read()
+                if len(data) < 1000:
+                    continue
+                with open(path, "wb") as f:
+                    f.write(data)
+                if report is not None:
+                    report.append(f"   fetched {gid} from {url}")
+                time.sleep(1)  # be polite
+                break
+            except Exception as e:
+                last = e
+        else:
+            raise RuntimeError(f"no mirror worked ({last})")
     with open(path, "rb") as f:
         return f.read().decode("utf-8", errors="replace")
 
@@ -184,7 +206,7 @@ def build(entries, bdir, cache, report):
     lib = []
     for gid, slug, title, author in entries:
         try:
-            raw = fetch(gid, cache)
+            raw = fetch(gid, cache, report)
             if not title_ok(raw, title):
                 report.append(f"SKIP {gid} {slug}: Gutenberg title does not match")
                 continue

@@ -12,6 +12,7 @@
 #include "reader.h"
 #include "online.h"
 #include "phone.h"
+#include "clockapp.h"
 
 using namespace ui;
 
@@ -324,6 +325,7 @@ static void home()
         add(4, "Ask AI", "your PC or Claude, over WiFi");
         add(5, "Highlights", "passages you saved");
         add(6, "Today: " + String(todayWords()) + " / " + String(st.goal) + " words", String(currentStreak()) + " day streak");
+        add(11, "Clock & alarms", clockapp::nowText() + "  -  " + clockapp::nextAlarmText());
         add(7, "Phone transfer", "send books and links from your phone");
         add(8, "WiFi", net::connected() ? "on " + net::ssid() : String("offline - looking for saved networks"));
         add(9, "Settings", "fonts, theme, speed, goal");
@@ -341,6 +343,7 @@ static void home()
         case 7: phone::run(); break;
         case 8: net::wifiMenu(); break;
         case 9: settings(); break;
+        case 11: clockapp::screen(); setBrightness(reader::prefs().bright); break;
         case 10:
             if (!returnToCypher()) message("Cypher OS", "This copy wasn't started from Cypher OS, so there is nothing to return to.");
             break;
@@ -381,7 +384,11 @@ void setup()
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(true);
     WiFi.setHostname("pocket-reader");
-    ui::backgroundTick = net::tick;
+    clockapp::begin();
+    ui::backgroundTick = [] {
+        net::tick();
+        clockapp::tick();
+    };
 }
 
 void loop()
