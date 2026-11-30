@@ -13,7 +13,8 @@ void wifiMenu();
 // Background roaming: while offline, scan every minute and join the strongest
 // saved network in range (or an open one if open_wifi=yes). Call often.
 void tick();
-void pauseRoaming(bool p);   // e.g. while the phone page runs its own hotspot
+void pauseRoaming(bool p);
+String lastError();   // why the last join failed, in plain words   // e.g. while the phone page runs its own hotspot
 String ip();
 String ssid();
 

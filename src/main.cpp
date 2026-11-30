@@ -17,7 +17,7 @@
 
 using namespace ui;
 
-static const char* VERSION = "1.1.0";
+static const char* VERSION = "1.1.1";
 
 // ---------------------------------------------------------------- stats
 static uint32_t todayWords()

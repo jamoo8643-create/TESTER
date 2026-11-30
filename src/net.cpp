@@ -3,6 +3,7 @@
 #include "ui.h"
 #include "store.h"
 #include <WiFi.h>
+#include <esp_wifi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <memory>
@@ -27,20 +28,96 @@ static void syncTime()
     configTzTime(store::cfg("tz", "CST6CDT,M3.2.0,M11.1.0").c_str(), "pool.ntp.org", "time.google.com");
 }
 
-static bool join(const String& s, const String& pass, uint32_t timeoutMs = 14000)
+static volatile uint8_t lastReason = 0;
+static bool manual = false;   // ensure()/wifiMenu() own the radio: roaming stays out
+static bool eventsHooked = false;
+
+static void hookEvents()
 {
-    WiFi.disconnect(false, false);
-    delay(50);
-    WiFi.begin(s.c_str(), pass.length() ? pass.c_str() : nullptr);
+    if (eventsHooked) return;
+    eventsHooked = true;
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) { lastReason = info.wifi_sta_disconnected.reason; },
+                 ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+}
+
+// Stops a background scan so it can't collide with a join or a menu scan.
+static void stopScan()
+{
+    if (!scanning) return;
+    esp_wifi_scan_stop();
     uint32_t t = millis();
-    while (millis() - t < timeoutMs) {
-        if (WiFi.status() == WL_CONNECTED) { syncTime(); return true; }
-        busy("Joining WiFi", s);
-        Key k = getKey();
-        if (k.esc) break;
-        delay(250);
+    while (WiFi.scanComplete() == WIFI_SCAN_RUNNING && millis() - t < 3000) delay(20);
+    WiFi.scanDelete();
+    scanning = false;
+}
+
+static void radioOn()
+{
+    stopScan();
+    hookEvents();
+    if (WiFi.getMode() != WIFI_STA) {
+        WiFi.setHostname("pocket-reader");
+        WiFi.mode(WIFI_STA);
+        delay(100);
     }
-    return false;
+    WiFi.setSleep(false);
+    String pw = store::cfg("wifi_power", "");
+    if (pw.length()) WiFi.setTxPower((wifi_power_t)constrain((int)(pw.toFloat() * 4), 8, 78));
+}
+
+static String reasonText(uint8_t r)
+{
+    switch (r) {
+    case 0: return "no answer from the network";
+    case 2: case 15: case 202: case 204: case 205: return "wrong password";
+    case 201: return "network not found (5 GHz-only networks won't work)";
+    case 203: return "network refused the connection";
+    case 200: case 4: return "network didn't answer in time";
+    case 3: case 8: return "network dropped the connection";
+    default: return "error " + String(r);
+    }
+}
+static String lastFail;
+String lastError() { return lastFail; }
+
+static bool join(const String& s, const String& pass, uint32_t timeoutMs = 20000)
+{
+    bool wasManual = manual;
+    manual = true;
+    radioOn();
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(false, false);
+    delay(150);
+    bool ok = false;
+    for (int attempt = 0; attempt < 2 && !ok; attempt++) {
+        if (attempt == 1) {
+            // Some boards can't hold full transmit power while associating: retry lower.
+            WiFi.disconnect(false, false);
+            delay(300);
+            WiFi.setTxPower(WIFI_POWER_11dBm);
+        }
+        lastReason = 0;
+        WiFi.begin(s.c_str(), pass.length() ? pass.c_str() : nullptr);
+        uint32_t t = millis();
+        bool cancelled = false;
+        while (millis() - t < timeoutMs) {
+            if (WiFi.status() == WL_CONNECTED) { ok = true; break; }
+            // a wrong password won't get better by waiting
+            if (lastReason == 15 || lastReason == 202 || lastReason == 204 || lastReason == 2) break;
+            busy(attempt ? "Joining WiFi (retry)" : "Joining WiFi", s);
+            Key k = getKey();
+            if (k.esc) { cancelled = true; break; }
+            delay(200);
+        }
+        if (cancelled) { lastFail = "cancelled"; break; }
+        if (!ok) lastFail = reasonText(lastReason);
+        if (lastFail == "wrong password") break;
+    }
+    WiFi.setAutoReconnect(true);
+    if (ok) { lastFail = ""; syncTime(); }
+    else WiFi.disconnect(false, false);
+    manual = wasManual;
+    return ok;
 }
 
 static void split(const String& entry, String& s, String& p)
@@ -53,9 +130,8 @@ static void split(const String& entry, String& s, String& p)
 bool ensure(bool interactive)
 {
     if (connected()) return true;
-    if (scanning) { WiFi.scanDelete(); scanning = false; }
-    WiFi.mode(WIFI_STA);
-    WiFi.setHostname("pocket-reader");
+    struct Guard { bool was; Guard() : was(manual) { manual = true; } ~Guard() { manual = was; } } guard;
+    radioOn();
     auto saved = store::cfgAll("wifi");
     if (!saved.empty()) {
         busy("Looking for WiFi...");
@@ -78,7 +154,8 @@ bool ensure(bool interactive)
 
 void wifiMenu()
 {
-    WiFi.mode(WIFI_STA);
+    struct Guard { bool was; Guard() : was(manual) { manual = true; } ~Guard() { manual = was; } } guard;
+    radioOn();
     while (true) {
         busy("Scanning for WiFi...");
         int n = WiFi.scanNetworks();
@@ -102,12 +179,28 @@ void wifiMenu()
             open.push_back(isOpen);
         }
         WiFi.scanDelete();
+        if (items.empty()) items.push_back(Item(n < 0 ? "Scan failed" : "No networks found", "r = scan again (2.4 GHz only)"));
+        size_t hiddenIdx = items.size();
+        items.push_back(Item("Type a network name...", "hidden network, or one not listed"));
         char key = 0;
         int i = list(connected() ? "WiFi: " + WiFi.SSID() : String("WiFi"), items, 0,
                      "Enter=join  r=rescan  x=disconnect  `=back", "rx", &key);
         if (key == 'r') continue;
         if (key == 'x') { WiFi.disconnect(); toast("Disconnected"); continue; }
         if (i < 0) return;
+        if (i == (int)hiddenIdx) {
+            String ssidIn, passIn;
+            if (!input("Network name", ssidIn, false, 32) || !ssidIn.length()) continue;
+            if (!input("Password (blank if open)", passIn, true, 64)) continue;
+            if (join(ssidIn, passIn)) {
+                store::saveWifi(ssidIn, passIn);
+                toast("Connected  " + WiFi.localIP().toString(), 1200);
+                return;
+            }
+            if (lastFail != "cancelled") message("WiFi", "Couldn't join " + ssidIn + ": " + lastFail + ".");
+            continue;
+        }
+        if (i >= (int)names.size()) continue;
         String pass;
         for (auto& e : store::cfgAll("wifi")) {
             String s, p;
@@ -120,7 +213,9 @@ void wifiMenu()
             toast("Connected  " + WiFi.localIP().toString(), 1200);
             return;
         }
-        message("WiFi", "Couldn't join " + names[i] + ". Check the password and try again.");
+        if (lastFail != "cancelled")
+            message("WiFi", "Couldn't join " + names[i] + ": " + lastFail + "." +
+                    (lastFail == "wrong password" ? " Passwords are case-sensitive: hold Aa for capitals." : ""));
     }
 }
 
@@ -129,7 +224,7 @@ void pauseRoaming(bool p) { roamingPaused = p; }
 
 void tick()
 {
-    if (roamingPaused || !store::ok()) return;
+    if (roamingPaused || manual || !store::ok()) return;
     uint32_t now = millis();
     if (connected()) {
         static bool synced = false;
@@ -173,8 +268,8 @@ void tick()
     if (lastScan == 0 || now - lastScan > 60000) {
         if (store::cfgAll("wifi").empty() && store::cfg("open_wifi", "no") != "yes") return;
         lastScan = now;
-        WiFi.mode(WIFI_STA);
-        WiFi.setHostname("pocket-reader");
+        if (WiFi.getMode() != WIFI_STA) { WiFi.setHostname("pocket-reader"); WiFi.mode(WIFI_STA); }
+        WiFi.disconnect(false, false);   // stop a failed background join before scanning
         WiFi.scanNetworks(true);
         scanning = true;
     }

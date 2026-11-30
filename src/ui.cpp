@@ -355,15 +355,15 @@ bool input(const String& title, String& text, bool password, size_t maxLen, cons
 {
     bool dirty = true;
     uint32_t blink = millis();
-    bool caret = true;
+    bool caret = true, reveal = false;
     while (true) {
         if (millis() - blink > 450) { blink = millis(); caret = !caret; dirty = true; }
         if (dirty) {
             dirty = false;
             clear();
             header(title);
-            String shown = password ? String() : text;
-            if (password) for (size_t i = 0; i < text.length(); i++) shown += (i + 1 == text.length()) ? text[i] : '*';
+            String shown = (password && !reveal) ? String() : text;
+            if (password && !reveal) for (size_t i = 0; i < text.length(); i++) shown += (i + 1 == text.length()) ? text[i] : '*';
             canvas.fillRoundRect(4, 24, W - 8, H - 24 - 16, 4, T.panel);
             canvas.drawRoundRect(4, 24, W - 8, H - 24 - 16, 4, T.dim);
             String withCaret = shown + (caret ? "_" : " ");
@@ -378,7 +378,7 @@ bool input(const String& title, String& text, bool password, size_t maxLen, cons
                 vis = vis.substring(8);
             }
             drawWrapped(vis, 10, 30, W - 20, H - 18, FONT_UI, T.fg, 15);
-            footer(hint.length() ? hint : String("Enter = OK    ` = cancel"));
+            footer(hint.length() ? hint : password ? String("Enter=OK  Tab=show/hide  `=cancel") : String("Enter = OK    ` = cancel"));
             push();
         }
         Key k = getKey(true);
@@ -388,6 +388,7 @@ bool input(const String& title, String& text, bool password, size_t maxLen, cons
         dirty = true;
         if (k.esc) return false;
         if (k.enter) return true;
+        if (k.tab && password) { reveal = !reveal; continue; }
         if (k.del) { if (text.length()) text.remove(text.length() - 1); continue; }
         if (k.ch >= 32 && k.ch < 127 && text.length() < maxLen) text += k.ch;
     }
