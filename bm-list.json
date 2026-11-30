@@ -1,0 +1,34 @@
+[
+  {
+    "name": "firmware_manifest.py",
+    "path": "script/firmware_manifest.py",
+    "sha": "17d7229065216454024dafe0efb7949e6ce0d1ce",
+    "size": 37402,
+    "url": "https://api.github.com/repos/bmorcelli/M5Stack-json-fw/contents/script/firmware_manifest.py?ref=main",
+    "html_url": "https://github.com/bmorcelli/M5Stack-json-fw/blob/main/script/firmware_manifest.py",
+    "git_url": "https://api.github.com/repos/bmorcelli/M5Stack-json-fw/git/blobs/17d7229065216454024dafe0efb7949e6ce0d1ce",
+    "download_url": "https://raw.githubusercontent.com/bmorcelli/M5Stack-json-fw/main/script/firmware_manifest.py",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/bmorcelli/M5Stack-json-fw/contents/script/firmware_manifest.py?ref=main",
+      "git": "https://api.github.com/repos/bmorcelli/M5Stack-json-fw/git/blobs/17d7229065216454024dafe0efb7949e6ce0d1ce",
+      "html": "https://github.com/bmorcelli/M5Stack-json-fw/blob/main/script/firmware_manifest.py"
+    }
+  },
+  {
+    "name": "starred_server.py",
+    "path": "script/starred_server.py",
+    "sha": "7f359b444aa2b51a1b1fac502b5026ab1b20acfb",
+    "size": 3367,
+    "url": "https://api.github.com/repos/bmorcelli/M5Stack-json-fw/contents/script/starred_server.py?ref=main",
+    "html_url": "https://github.com/bmorcelli/M5Stack-json-fw/blob/main/script/starred_server.py",
+    "git_url": "https://api.github.com/repos/bmorcelli/M5Stack-json-fw/git/blobs/7f359b444aa2b51a1b1fac502b5026ab1b20acfb",
+    "download_url": "https://raw.githubusercontent.com/bmorcelli/M5Stack-json-fw/main/script/starred_server.py",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/bmorcelli/M5Stack-json-fw/contents/script/starred_server.py?ref=main",
+      "git": "https://api.github.com/repos/bmorcelli/M5Stack-json-fw/git/blobs/7f359b444aa2b51a1b1fac502b5026ab1b20acfb",
+      "html": "https://github.com/bmorcelli/M5Stack-json-fw/blob/main/script/starred_server.py"
+    }
+  }
+]
