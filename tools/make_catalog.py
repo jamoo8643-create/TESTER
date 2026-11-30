@@ -70,6 +70,12 @@ def main(out):
             print("download check failed", a["n"], e)
     json.dump({"v": 1, "apps": apps}, open(out, "w"), separators=(",", ":"))
     print("apps:", len(apps), "bytes:", len(open(out).read()))
+    # Line format for the device (no big JSON parse on a PSRAM-less ESP32):
+    # name<TAB>author<TAB>version<TAB>size<TAB>cypher<TAB>downloads<TAB>url<TAB>description
+    clean = lambda s: str(s).replace("\t", " ").replace("\n", " ").replace("\r", " ")
+    with open(out.rsplit(".", 1)[0] + ".tsv", "w", encoding="ascii", errors="replace") as f:
+        for a in apps:
+            f.write("\t".join(clean(a.get(k, "")) for k in ("n", "a", "v", "z", "c", "k", "u", "d")) + "\n")
 
 
 if __name__ == "__main__":

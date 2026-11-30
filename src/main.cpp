@@ -13,10 +13,11 @@
 #include "online.h"
 #include "phone.h"
 #include "clockapp.h"
+#include "apps.h"
 
 using namespace ui;
 
-static const char* VERSION = "1.0.0";
+static const char* VERSION = "1.1.0";
 
 // ---------------------------------------------------------------- stats
 static uint32_t todayWords()
@@ -327,6 +328,8 @@ static void home()
         add(6, "Today: " + String(todayWords()) + " / " + String(st.goal) + " words", String(currentStreak()) + " day streak");
         add(11, "Clock & alarms", clockapp::nowText() + "  -  " + clockapp::nextAlarmText());
         add(7, "Phone transfer", "send books and links from your phone");
+        add(12, "Get apps", "download apps for Cypher OS");
+        add(13, "My apps", "launch or remove Cypher OS apps");
         add(8, "WiFi", net::connected() ? "on " + net::ssid() : String("offline - looking for saved networks"));
         add(9, "Settings", "fonts, theme, speed, goal");
         add(10, "Return to Cypher OS", "or Fn+` anywhere");
@@ -343,6 +346,8 @@ static void home()
         case 7: phone::run(); break;
         case 8: net::wifiMenu(); break;
         case 9: settings(); break;
+        case 12: apps::store(); break;
+        case 13: apps::installed(); break;
         case 11: clockapp::screen(); setBrightness(reader::prefs().bright); break;
         case 10:
             if (!returnToCypher()) message("Cypher OS", "This copy wasn't started from Cypher OS, so there is nothing to return to.");
