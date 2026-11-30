@@ -7,6 +7,7 @@
 #include "textproc.h"
 #include <ArduinoJson.h>
 #include <vector>
+#include <algorithm>
 
 using namespace ui;
 
