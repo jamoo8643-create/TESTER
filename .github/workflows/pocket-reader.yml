@@ -1,0 +1,64 @@
+name: Build Pocket Reader
+
+on:
+  push:
+    branches: [pocket-reader]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio
+          key: pio-reader-${{ hashFiles('platformio.ini') }}
+      - uses: actions/cache@v4
+        with:
+          path: book-cache
+          key: gutenberg-${{ hashFiles('tools/make_books.py') }}
+          restore-keys: gutenberg-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install tools
+        run: pip install -U platformio unidecode
+      - name: Host tests (text processing)
+        run: g++ -std=gnu++17 -Wall -O1 -fsanitize=address,undefined test/host_test.cpp src/textproc.cpp -o host_test && ./host_test | tee host_test.log
+      - name: Build firmware
+        run: pio run -e cardputer 2>&1 | tee build.log
+        shell: bash -o pipefail {0}
+      - name: Build book library
+        run: python tools/make_books.py sd book-cache | tee books_report.txt
+      - name: Fetch API samples (for parser checks)
+        continue-on-error: true
+        run: |
+          mkdir -p samples
+          UA='PocketReader/1.0 (ESP32 Cardputer e-reader)'
+          curl -sS -A "$UA" -o samples/ddg-lite.html -w '%{http_code}\n' -X POST --data 'q=moon+landing&kl=us-en' https://lite.duckduckgo.com/lite/ || true
+          curl -sS -A "$UA" -o samples/wiki-search.json 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrlimit=15&prop=description&gsrsearch=moon'
+          curl -sS -A "$UA" -o samples/wiki-summary.json 'https://en.wikipedia.org/api/rest_v1/page/summary/Moon?redirect=true'
+          curl -sS -A "$UA" -o samples/wiki-extract.json 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=extracts%7Cdescription&explaintext=1&exsectionformat=wiki&titles=Moon'
+          curl -sS -A "$UA" -o samples/wiki-images.json 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&generator=images&gimlimit=40&prop=imageinfo&iiprop=url%7Cmime&iiurlwidth=250&titles=Moon'
+          ls -la samples
+      - name: Publish build branch
+        if: always()
+        run: |
+          mkdir -p out
+          cp .pio/build/cardputer/firmware.bin out/PocketReader.bin 2>/dev/null || true
+          cp build.log books_report.txt host_test.log out/ 2>/dev/null || true
+          mkdir -p out/sd && cp -r sdtemplate/reader out/sd/ 2>/dev/null || true
+          cp -r sd/reader/* out/sd/reader/ 2>/dev/null || true
+          cp -r samples out/ 2>/dev/null || true
+          cd out
+          echo "Built from ${GITHUB_SHA}" > BUILD.txt
+          git init -q && git checkout -q -b pocket-reader-bin
+          git add . && git -c user.name=ci -c user.email=ci@local commit -qm "Pocket Reader build from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" pocket-reader-bin

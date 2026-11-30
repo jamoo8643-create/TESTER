@@ -1,0 +1,5 @@
+.pio/
+.vscode/
+book-cache/
+sd/
+__pycache__/
