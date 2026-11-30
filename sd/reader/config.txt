@@ -1,0 +1,30 @@
+# Pocket Reader settings. Lines starting with # are ignored.
+#
+# WiFi: add one line per network, as  wifi=NAME|password
+# The reader joins the strongest one in range and keeps looking while offline.
+# You can also add networks on the device (WiFi menu); they are saved here.
+# wifi=MyHotspot|mypassword
+#
+# Join open (passwordless) networks automatically: yes or no
+open_wifi=no
+#
+# Time zone for the daily reading goal (POSIX format). US Central:
+tz=CST6CDT,M3.2.0,M11.1.0
+#
+# Wikipedia language (en, es, fr, de, ...)
+wiki_lang=en
+#
+# Web search uses DuckDuckGo. For more reliable results, get a free
+# Brave Search API key and put it here:
+# brave_key=
+#
+# Ask AI. Option 1, free and private: Ollama on your PC
+#   (run: ollama pull llama3.2, and set OLLAMA_HOST=0.0.0.0 on the PC)
+# ai_provider=openai
+# ai_url=http://192.168.1.50:11434/v1/chat/completions
+# ai_model=llama3.2
+#
+# Option 2: Claude, with an API key from console.anthropic.com
+# ai_provider=anthropic
+# ai_key=
+# ai_model=claude-opus-5-5
