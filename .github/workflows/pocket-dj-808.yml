@@ -1,0 +1,50 @@
+name: Build Pocket DJ 808
+
+on:
+  push:
+    branches: [pocket-dj-808]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio
+          key: pio-${{ hashFiles('platformio.ini') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install PlatformIO
+        run: pip install -U platformio
+      - name: Build
+        run: pio run -e cardputer 2>&1 | tee build.log
+        shell: bash -o pipefail {0}
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+      - name: Publish firmware branch
+        run: |
+          mkdir -p out
+          cp .pio/build/cardputer/firmware.bin out/PocketDJ808.bin
+          cp build.log out/ 2>/dev/null || true
+          echo "Built from ${GITHUB_SHA}" > out/BUILD.txt
+          cd out
+          git init -q && git checkout -q -b pocket-dj-808-bin
+          git add . && git -c user.name=ci -c user.email=ci@local commit -qm "PocketDJ808.bin from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" pocket-dj-808-bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketDJ808
+          path: out/PocketDJ808.bin

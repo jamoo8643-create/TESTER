@@ -1,69 +1,100 @@
-# Pocket Grit
+# Pocket DJ 808
 
-A pocket groovebox for the M5Stack Cardputer and Cardputer ADV: four sample tracks, a mono synth, a 16-step sequencer, mic sampling, WAV loading from SD and a live oscilloscope.
+A self-contained two-deck DJ + 808-style drum machine for the **M5Stack Cardputer**.
+Everything runs on the device and plays through its built-in speaker — no PC, no
+knobs, no extra hardware. The keyboard is the whole control surface.
 
-## Install (M5Launcher)
+- **Two decks (A / B)** stream WAV loops/tracks straight off the SD card, so track
+  length is limited by the card, not by RAM. Each deck has play/pause, cue, loop,
+  and ±50% pitch/tempo nudging.
+- **Crossfader** blends the two decks (keyboard-driven).
+- **16-step 808 drum sequencer** layered on top, in its own kit, running in sync.
+- All three are mixed live in software and summed to the speaker.
 
-1. Grab `PocketGrit.bin` from the `firmware` branch (or the latest Actions run).
-2. Copy it to your SD card, e.g. `/apps/PocketGrit.bin`.
-3. In M5Launcher choose SD, pick the file and install it.
+Built on the Cardputer MPC groovebox engine (same SD sample + sequencing core),
+extended with the streaming deck mixer.
 
-## Install (Cypher OS)
+## Hardware target
 
-Put `PocketGrit.bin` in `/cypher-puter/apps/` and add an entry to `/cypher-puter/apps/apps.json`:
+- M5Stack Cardputer ADV / `m5stack:esp32:m5stack_cardputer`
+- ESP32-S3, 240 MHz, 8 MB flash, no PSRAM
+- 240×135 display, keyboard, microSD over SPI (SCK 40, MISO 39, MOSI 14, CS 12)
+- Built-in mono I²S speaker (audio out). A Grove I²S DAC can be added later for a
+  line/headphone out, but is not required.
 
-```json
-{"name": "Pocket Grit", "slug": "pocket-grit", "binary": "PocketGrit.bin", "version": "0.1", "notes": "Groovebox: sampler, sequencer, synth, scope", "status": "ready"}
+## Build
+
+```sh
+arduino-cli compile --profile cardputer /path/to/pocket-dj-808
 ```
 
-Inside the app, `Fn` + `` ` `` (Esc) goes back to Cypher OS.
+Flash with the Cardputer touch-first workflow:
 
-## Pages
+```sh
+arduino-cli board list
+stty -f /dev/cu.usbmodemXXXX 1200     # (Windows: just re-check the COM port)
+arduino-cli board list
+arduino-cli upload --profile cardputer -p <port> /path/to/pocket-dj-808
+```
 
-`Tab` goes to the next page, `` ` `` to the previous one, `Space` plays and stops everywhere. If the screen comes up sideways or upside down, press `\` until it's right; the app remembers your choice.
+## SD card
 
-### SEQ: the beat
-| Key | Does |
-| --- | --- |
-| `1`-`8`, `q`-`i` | toggle steps 1-16 on the selected track (hold `Shift` for an accent) |
-| `a s d f g` | select track 1-4 or the synth track (S) |
-| `z x c v b` | play pads 1-4 and the synth; with REC on while playing they get written into the beat |
-| `o` | REC on/off |
-| `p` | next pattern (switches at the end of the bar while playing) |
-| `n` | copy this pattern into the next one |
-| `m` | mute the selected track |
-| `-` / `=` | tempo down / up |
-| `[` / `]` | master volume |
-| `Del` | clear the selected track |
-| `k` / `l` | save / load the whole project on SD (`/groovebox`) |
+Copy `sdcard/pocket-dj/` to the root of the microSD card:
 
-On the synth track a step uses the last note you played.
+```text
+/pocket-dj/
+  kits/808.json
+  samples/808/*.wav          # drum one-shots (mono, 16-bit, 16 kHz)
+  decks/loopA.wav            # demo deck loops
+  decks/loopB.wav
+  projects/demo-groove.json
+```
 
-### SYN: the synth
-| Key | Does |
-| --- | --- |
-| `a s d f g h j k` | white keys C to C, `w e t y u` are the black keys |
-| `z` / `x` | octave down / up |
-| `[` / `]` | pick a parameter, `-` / `=` change it (`Shift` for fine steps) |
-| `c` | cycle the waveform (saw, square, triangle, sine) |
-| `o` | REC: while playing, notes land on the beat; while stopped, each note fills the next step (`Del` adds a rest) |
+Put your own loops/tracks in `/pocket-dj/decks/` as **mono PCM WAV** (16-bit, and
+16 kHz is recommended to keep two decks streaming smoothly). Convert with:
 
-Parameters: wave, detune, cutoff, resonance, filter envelope amount, attack, decay, sustain, release, volume.
+```sh
+ffmpeg -i input.mp3 -ac 1 -ar 16000 -sample_fmt s16 /pocket-dj/decks/mytrack.wav
+```
 
-### SMP: the sampler
-| Key | Does |
-| --- | --- |
-| `1`-`4` | select a slot (and hear it) |
-| `r` or `Enter` | record from the mic into the slot; press any key to stop (about 1 second max) |
-| `l` | load a `.wav` from `/groovebox`, `/samples` or the SD root (`;` `.` to move, `Enter` to load) |
-| `s` | save the slot as a WAV in `/groovebox` |
-| `-` / `=` | pitch in semitones |
-| `[` / `]` | slot volume |
-| `v` | reverse |
-| `d` | back to the built-in sound |
+Regenerate the demo loops with `python3 tools/generate_demo_loops.py`.
 
-Recordings are trimmed, cleaned of DC offset and normalized automatically. WAVs can be 8 or 16 bit, mono or stereo, any rate; longer files are cut at about 0.7 to 1 second.
+## Controls
 
-## Building
+```
+DECK A : 1 play/pause  2 cue  3 pitch-  4 pitch+  t loop  o next track
+DECK B : 7 play/pause  8 cue  9 pitch-  0 pitch+  y loop  p next track
+XFADE  : ,  toward A    .  toward B    /  center
+DRUMS  : q w e r / a s d f / z x c v   (12 pads)
+SEQ    : space play/stop   enter record   tab view (MIX / SEQ / HELP)
+         n new pattern     l load demo    backspace clear step (SEQ) / drum panic
+TEMPO  : [ bpm-   ] bpm+          VOL : - down   = up
+STEP   : (SEQ view) ; / ' select step   , / . select pad   pad key toggles step
+EXIT   : Shift+Q returns to Cypher OS
+```
 
-Pushes to `main` build with PlatformIO in GitHub Actions and publish the result to the `firmware` branch. Locally: `pio run -e cardputer`.
+### Making a beat
+
+1. Press `tab` to the **SEQ** view.
+2. Pick a pad with `,` / `.` and a step with `;` / `'`, then tap the pad's key to
+   toggle that step. Or press `enter` to record and play pads live.
+3. `space` to run the sequencer.
+
+### DJing
+
+1. `1` / `7` start Decks A and B (the demo loops are beat-matched at 120 BPM).
+2. Blend them with `,` / `.`; nudge pitch with `3`/`4` and `9`/`0` to beat-match
+   your own tracks.
+3. `o` / `p` load the next WAV from `/pocket-dj/decks/` onto a deck.
+
+## Audio channels
+
+| Channel | Use      |
+|---------|----------|
+| 0       | Deck A   |
+| 1       | Deck B   |
+| 2–5     | Drum voices (4-voice polyphony) |
+
+Decks stream via M5Unified's double-buffered `playRaw` (the buffer is referenced,
+not copied; refilled on the buffer-release callback). Deck pitch is the fed sample
+rate; the crossfader and deck gain are the per-channel volume.

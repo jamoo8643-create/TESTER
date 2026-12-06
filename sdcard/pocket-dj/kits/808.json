@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "808",
+  "pads": [
+    {"key": "q", "label": "KICK", "sample": "samples/808/kick.wav", "volume": 236},
+    {"key": "w", "label": "SN",   "sample": "samples/808/snare.wav", "volume": 220},
+    {"key": "e", "label": "CHH",  "sample": "samples/808/hat_closed.wav", "volume": 178},
+    {"key": "r", "label": "OHH",  "sample": "samples/808/hat_open.wav", "volume": 178},
+    {"key": "a", "label": "CLAP", "sample": "samples/808/clap.wav", "volume": 210},
+    {"key": "s", "label": "TOM",  "sample": "samples/808/tom.wav", "volume": 208},
+    {"key": "d", "label": "RIM",  "sample": "samples/808/rim.wav", "volume": 200},
+    {"key": "f", "label": "SHAK", "sample": "samples/808/shaker.wav", "volume": 174},
+    {"key": "z", "label": "PERC", "sample": "samples/808/perc.wav", "volume": 200},
+    {"key": "x", "label": "FX1",  "sample": "samples/808/fx_down.wav", "volume": 190},
+    {"key": "c", "label": "FX2",  "sample": "samples/808/fx_up.wav", "volume": 188},
+    {"key": "v", "label": "BASS", "sample": "samples/808/bass.wav", "volume": 224}
+  ]
+}
